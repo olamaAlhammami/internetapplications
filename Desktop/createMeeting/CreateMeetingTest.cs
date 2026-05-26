@@ -1,0 +1,104 @@
+using System;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+public class CommitteeMeetingTests
+{
+    // √œ«… „”«⁄œ… ·≈‰‘«¡ DbContext ÃœÌœ »»Ì∆… ‰ŸÌ›…
+    private AppDbContext GetEmptyDbContext()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()) // «”„ ›—Ìœ ·ﬂ· «Œ »«—
+            .Options;
+        return new AppDbContext(options);
+    }
+
+    [Fact]
+    public void CreateMeeting_ValidData_AddsMeetingToDatabase()
+    {
+        // Arrange
+        using var context = GetEmptyDbContext();
+        // ≈÷«›… ·Ã‰… „ÊÃÊœ… „”»ﬁ«
+        var committee = new JuryCommittee { CommittedId = 1, Type = "—”«·… „«Ã” Ì—" };
+        context.JuryCommittees.Add(committee);
+        context.SaveChanges();
+
+        var meeting = new CommitteeMeeting
+        {
+            CommittedId = 1,
+            MeetingDate = DateTime.Now.AddDays(5),
+            Location = "ﬁ«⁄… «·„‰«ﬁ‘« ",
+            Agenda = "„‰«ﬁ‘… «·›’· «·√Ê·"
+        };
+
+        // Act
+        meeting.CreateMeeting(context);
+
+        // Assert
+        var savedMeeting = context.CommitteeMeetings.FirstOrDefault(m => m.CommittedId == 1);
+        Assert.NotNull(savedMeeting);
+        Assert.Equal("ﬁ«⁄… «·„‰«ﬁ‘« ", savedMeeting.Location);
+        Assert.Equal("„‰«ﬁ‘… «·›’· «·√Ê·", savedMeeting.Agenda);
+        Assert.Equal(meeting.MeetingDate, savedMeeting.MeetingDate);
+        Assert.True(savedMeeting.MeetingId > 0); // «· √ﬂœ „‰  Ê·Ìœ «·„› «Õ
+    }
+
+    [Fact]
+    public void CreateMeeting_InvalidCommitteeId_ThrowsArgumentException()
+    {
+        // Arrange
+        using var context = GetEmptyDbContext();
+        var meeting = new CommitteeMeeting { CommittedId = 0, Location = "€—›… √", MeetingDate = DateTime.Now };
+
+        // Act & Assert
+        var ex = Assert.Throws<ArgumentException>(() => meeting.CreateMeeting(context));
+        Assert.Contains("„⁄—› «··Ã‰… (CommittedId) €Ì— ’«·Õ", ex.Message);
+    }
+
+    [Fact]
+    public void CreateMeeting_EmptyLocation_ThrowsArgumentException()
+    {
+        // Arrange
+        using var context = GetEmptyDbContext();
+        context.JuryCommittees.Add(new JuryCommittee { CommittedId = 1 });
+        context.SaveChanges();
+
+        var meeting = new CommitteeMeeting { CommittedId = 1, Location = "", MeetingDate = DateTime.Now };
+
+        // Act & Assert
+        var ex = Assert.Throws<ArgumentException>(() => meeting.CreateMeeting(context));
+        Assert.Contains("ÌÃ»  ÕœÌœ „ﬂ«‰ «·«Ã „«⁄", ex.Message);
+    }
+
+    [Fact]
+    public void CreateMeeting_DefaultMeetingDate_ThrowsArgumentException()
+    {
+        // Arrange
+        using var context = GetEmptyDbContext();
+        context.JuryCommittees.Add(new JuryCommittee { CommittedId = 1 });
+        context.SaveChanges();
+
+        var meeting = new CommitteeMeeting { CommittedId = 1, Location = "ﬁ«⁄…", MeetingDate = default };
+
+        // Act & Assert
+        var ex = Assert.Throws<ArgumentException>(() => meeting.CreateMeeting(context));
+        Assert.Contains("ÌÃ»  ÕœÌœ  «—ÌŒ «·«Ã „«⁄", ex.Message);
+    }
+    [Fact]
+    public void CreateMeeting_CommitteeNotFound_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var context = GetEmptyDbContext();
+        // ·„ ‰÷› √Ì ·Ã‰… »«·„⁄—› 99
+        var meeting = new CommitteeMeeting
+        {
+            CommittedId = 99,
+            MeetingDate = DateTime.Now,
+            Location = "ﬁ«⁄…"
+        };
+
+        // Act & Assert
+        var ex = Assert.Throws<InvalidOperationException>(() => meeting.CreateMeeting(context));
+        Assert.Contains($"·«  ÊÃœ ·Ã‰… »«·„⁄—› 99", ex.Message);
+    }
+}
